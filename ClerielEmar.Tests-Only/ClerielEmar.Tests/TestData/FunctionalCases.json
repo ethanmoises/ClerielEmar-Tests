@@ -1,0 +1,1220 @@
+{
+  "features": [
+    [
+      "F-01",
+      "Guest Management",
+      "Create, maintain, search and safely delete hotel guest records."
+    ],
+    [
+      "F-02",
+      "Room Management",
+      "Manage rooms, room types, operational conditions and accommodation constraints."
+    ],
+    [
+      "F-03",
+      "Reservation Management",
+      "Search availability, book stays and enforce date/capacity/overlap/cancellation rules."
+    ],
+    [
+      "F-04",
+      "Front Desk Management",
+      "Process verified arrivals and settled departures while protecting occupancy and timestamps."
+    ],
+    [
+      "F-05",
+      "Billing Management",
+      "Record payments/refunds and preserve accurate, idempotent financial history."
+    ]
+  ],
+  "requirements": {
+    "FR-01": "Create a guest and accurately display saved information.",
+    "FR-02": "Update an existing guest without creating another guest record.",
+    "FR-03": "Require names, email, phone and nationality, and reject invalid email input.",
+    "FR-04": "Search/filter guests and restore results when filters are reset.",
+    "FR-05": "Delete unreferenced guests while protecting guests with reservation history.",
+    "FR-06": "Create a uniquely numbered room linked to an existing room type.",
+    "FR-07": "Persist permitted room edits and operational conditions.",
+    "FR-08": "Reject duplicate room numbers.",
+    "FR-09": "Enforce room-type capacity from 1 to 30 and positive nightly rates with at most two decimal places.",
+    "FR-10": "Protect rooms with reservation history and room types assigned to rooms from deletion.",
+    "FR-11": "Find eligible accommodation and create a reservation with the selected guest, room, dates and agreed rate.",
+    "FR-12": "Require departure after arrival.",
+    "FR-13": "Require positive adult count, nonnegative children and total guests within room capacity.",
+    "FR-14": "Prevent overlapping active bookings while allowing adjacent stays.",
+    "FR-15": "Cancel Pending/Confirmed reservations while preserving history and releasing their booking interval.",
+    "FR-16": "Check in an eligible Pending/Confirmed reservation and record actual arrival.",
+    "FR-17": "Reject check-in when verification, reservation state, room readiness, occupancy or arrival-date conditions are invalid.",
+    "FR-18": "Check out a settled checked-in reservation, record departure and mark its room Cleaning.",
+    "FR-19": "Reject checkout while an outstanding balance remains.",
+    "FR-20": "Reject checkout for invalid reservation states or departure before actual arrival.",
+    "FR-21": "Record payments and accurately calculate net receipts, balance and payment status.",
+    "FR-22": "Reject invalid monetary amounts and payments exceeding the outstanding balance.",
+    "FR-23": "Reject payment dates later than the current local date.",
+    "FR-24": "Record a linked refund and update the displayed ledger and net receipts.",
+    "FR-25": "Require an original payment for refunds and reject amounts exceeding its remaining refundable value.",
+    "FR-26": "Limit guest first and last names to 80 characters.",
+    "FR-27": "Accept room floors from 0 through 200.",
+    "FR-28": "Allow deletion of unreferenced rooms and room types without removing other accommodation.",
+    "FR-29": "Persist room-type name, capacity, rate, beds and amenities edits.",
+    "FR-30": "Allow reservation edits only while Pending/Confirmed and retain the agreed rate when the room is unchanged.",
+    "FR-31": "Reject reservations for rooms under Cleaning or Maintenance.",
+    "FR-32": "Require billing-summary confirmation before checkout.",
+    "FR-33": "Reject payment collection for a cancelled reservation.",
+    "FR-34": "Reject refunds on Checked Out stays.",
+    "FR-35": "Require a room number and valid type; require room-type name and bed configuration.",
+    "FR-36": "Reject room-type capacity reductions below an active reservation party size.",
+    "FR-37": "Prevent duplicate room-type names.",
+    "FR-38": "Accept JPEG/PNG room images up to 5 MiB; reject invalid file signatures and larger files."
+  },
+  "cases": [
+    {
+      "id": "TC-01",
+      "feature": "F-01",
+      "requirements": [
+        "FR-01"
+      ],
+      "title": "Create a guest with valid information",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Cora Santos; cora@example.test; 09175550123; Filipino; Quezon City; Passport TEST-CORA.",
+      "steps": [
+        [
+          "Open Guests > Add guest.",
+          "Guest editor is displayed."
+        ],
+        [
+          "Enter all specified contact and identification values.",
+          "Inputs display the entered values."
+        ],
+        [
+          "Select Save.",
+          "Guest details page opens with Cora Santos."
+        ],
+        [
+          "Compare the details and a fresh EF query.",
+          "Exactly one new guest exists; saved contact/identification values match."
+        ]
+      ],
+      "expected": "One new guest is stored and correctly displayed.",
+      "observed": "Guest identity/contact/address/identification fields and total count were verified in MySQL after browser submission."
+    },
+    {
+      "id": "TC-02",
+      "feature": "F-01",
+      "requirements": [
+        "FR-02"
+      ],
+      "title": "Update a guest while retaining identity",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Existing Ada Rivera; phone 09179999999; address Cebu City.",
+      "steps": [
+        [
+          "Open Ada Rivera > Edit.",
+          "Existing values are shown."
+        ],
+        [
+          "Replace phone and address; select Save changes.",
+          "Same guest details route opens."
+        ],
+        [
+          "Read the displayed address and stored guest by original ID.",
+          "Cebu City and new phone persist; guest count remains two."
+        ]
+      ],
+      "expected": "Guest ID is unchanged and updated fields are persisted without duplication.",
+      "observed": "Displayed address, stored phone/address, original ID and unchanged guest count were verified."
+    },
+    {
+      "id": "TC-03",
+      "feature": "F-01",
+      "requirements": [
+        "FR-03"
+      ],
+      "title": "Reject incomplete or invalid guest input",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Independent variations: empty First name, Last name, Email address, Contact number or Nationality; malformed email not-an-email. Other fields use TC-01 values.",
+      "steps": [
+        [
+          "Open a fresh guest editor for each variation.",
+          "Valid baseline inputs can be entered."
+        ],
+        [
+          "Replace the selected field with its invalid value and submit.",
+          "Server required-field validation or native browser email validation blocks the save."
+        ],
+        [
+          "Inspect validation and query guest count.",
+          "No third guest exists in any rejected variation."
+        ]
+      ],
+      "expected": "Invalid guest input is rejected and no guest is inserted. Native email validation is distinguished from server required-field validation.",
+      "observed": "Required-field messages or invalid email-control validity were observed; database count remained two for every variation."
+    },
+    {
+      "id": "TC-04",
+      "feature": "F-01",
+      "requirements": [
+        "FR-04"
+      ],
+      "title": "Search, filter and reset guest results",
+      "technique": "Positive Testing; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Search Ada; nationality British; reset.",
+      "steps": [
+        [
+          "Open Guests and search Ada.",
+          "Only Ada Rivera is visible."
+        ],
+        [
+          "Select British while keeping search Ada.",
+          "No guest rows are visible; No matching records appears."
+        ],
+        [
+          "Select Reset.",
+          "Both deterministic guests return."
+        ],
+        [
+          "Query guest count.",
+          "The two original records remain unchanged."
+        ]
+      ],
+      "expected": "Search and nationality filtering show accurate results; reset restores the complete fixture list.",
+      "observed": "Visible row counts of one, zero and two, the no-match message and unchanged database count were verified."
+    },
+    {
+      "id": "TC-05",
+      "feature": "F-01",
+      "requirements": [
+        "FR-05"
+      ],
+      "title": "Delete guests according to reservation history",
+      "technique": "Positive Testing; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. For the referenced variation, Ada has one Confirmed reservation.",
+      "data": "Variations: Ada with no reservation; Ada with one Confirmed reservation.",
+      "steps": [
+        [
+          "Open Guests and choose Delete on Ada Rivera.",
+          "Confirmation dialog appears."
+        ],
+        [
+          "Confirm deletion.",
+          "Unreferenced variant reports deletion; referenced variant reports protected history."
+        ],
+        [
+          "Query the guest and reservations.",
+          "Unreferenced guest is absent; referenced guest and its reservation remain."
+        ]
+      ],
+      "expected": "Delete only an unreferenced guest; preserve reservation history.",
+      "observed": "Browser confirmation/message, guest existence and reservation count were verified for both variants."
+    },
+    {
+      "id": "TC-26",
+      "feature": "F-01",
+      "requirements": [
+        "FR-26"
+      ],
+      "title": "Check guest-name length boundaries",
+      "technique": "Boundary Value Analysis; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Cora baseline contact data; First name replaced with 79,80,81 letter A characters.",
+      "steps": [
+        [
+          "Open Add guest and enter the baseline contact information.",
+          "A new guest editor is displayed."
+        ],
+        [
+          "Enter the selected first-name length and save.",
+          "79/80 characters open guest details; 81 produces maximum-length validation."
+        ],
+        [
+          "Query guest count and stored first name.",
+          "Accepted values are stored exactly; the rejected value creates no guest."
+        ]
+      ],
+      "expected": "Accept names below/at the 80-character limit; reject 81 without insertion.",
+      "observed": "Validation or details, saved accepted names and correct guest counts were verified."
+    },
+    {
+      "id": "TC-06",
+      "feature": "F-02",
+      "requirements": [
+        "FR-06"
+      ],
+      "title": "Create a room linked to its room type",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Room T-103; Test Standard; floor 3; Ready.",
+      "steps": [
+        [
+          "Open Rooms > Add room.",
+          "Room editor is displayed."
+        ],
+        [
+          "Choose Test Standard; enter T-103, floor 3 and Ready.",
+          "Specified values are selected."
+        ],
+        [
+          "Save and inspect the room details.",
+          "T-103 is displayed."
+        ],
+        [
+          "Query the created room.",
+          "RoomTypeId points to Test Standard; floor 3 persists; room count is three."
+        ]
+      ],
+      "expected": "One room is created with the correct room-type FK and floor.",
+      "observed": "Displayed room number, stored type/floor and total room count were verified."
+    },
+    {
+      "id": "TC-07",
+      "feature": "F-02",
+      "requirements": [
+        "FR-07"
+      ],
+      "title": "Mark a cleaned room Ready and update its floor",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. T-101 starts Cleaning and has no reservation.",
+      "data": "T-101; floor 4; condition Ready.",
+      "steps": [
+        [
+          "Open T-101 > Edit.",
+          "Existing room information is displayed."
+        ],
+        [
+          "Change floor to 4 and condition to Ready; save.",
+          "Room details show Available."
+        ],
+        [
+          "Query the original room.",
+          "Floor is 4 and stored condition is Ready."
+        ]
+      ],
+      "expected": "Permitted room edits persist; a Ready unoccupied room displays Available.",
+      "observed": "Available display, persisted floor and Ready condition were verified."
+    },
+    {
+      "id": "TC-08",
+      "feature": "F-02",
+      "requirements": [
+        "FR-08"
+      ],
+      "title": "Reject a duplicate room number",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "New room number T-101; Test Standard; floor 3; Ready.",
+      "steps": [
+        [
+          "Open Add room and enter the duplicate number.",
+          "Existing T-101 remains in the database."
+        ],
+        [
+          "Submit the otherwise valid room.",
+          "Room number already exists validation appears."
+        ],
+        [
+          "Query room count and the original room.",
+          "Count remains two; original floor remains 1."
+        ]
+      ],
+      "expected": "Duplicate room creation is rejected without changing the existing room.",
+      "observed": "Duplicate-number validation, unchanged room count and original floor were verified."
+    },
+    {
+      "id": "TC-09",
+      "feature": "F-02",
+      "requirements": [
+        "FR-09"
+      ],
+      "title": "Enforce room-type capacity and rate boundaries",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Test Deluxe, King bed. Capacity 0,1,30,31 at PHP 1,000. Rate -0.01,0,0.01,0.001,9,999,999,999.98,9,999,999,999.99,10,000,000,000.00 at capacity 2.",
+      "steps": [
+        [
+          "Open a fresh Room types > Create form for each variation.",
+          "An independent baseline is available."
+        ],
+        [
+          "Enter the selected capacity/rate and remaining valid values.",
+          "Inputs reflect the variation."
+        ],
+        [
+          "Save.",
+          "Valid endpoints are accepted; invalid range/precision shows validation."
+        ],
+        [
+          "Query room-type count.",
+          "One additional type exists only for accepted variations."
+        ]
+      ],
+      "expected": "Capacity 1\u201330 and positive rates up to PHP 9,999,999,999.99 with at most two decimal places are accepted; values outside these limits are rejected.",
+      "observed": "Browser outcomes, accepted stored capacity/rate values and expected record counts were checked for all selected boundaries."
+    },
+    {
+      "id": "TC-10",
+      "feature": "F-02",
+      "requirements": [
+        "FR-10"
+      ],
+      "title": "Protect referenced accommodation from deletion",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Room variant: T-101 has reservation history. Type variant: Test Standard is assigned to rooms.",
+      "data": "Targets: referenced room T-101; assigned type Test Standard.",
+      "steps": [
+        [
+          "Open the applicable room or room-type card.",
+          "Target record is displayed."
+        ],
+        [
+          "Choose Delete and confirm.",
+          "History/room-use restriction message appears."
+        ],
+        [
+          "Query rooms and room types.",
+          "Both rooms and the type remain; no dependent relationship is removed."
+        ]
+      ],
+      "expected": "Referenced accommodation is protected from deletion.",
+      "observed": "Restriction messages and unchanged room/type counts were verified."
+    },
+    {
+      "id": "TC-27",
+      "feature": "F-02",
+      "requirements": [
+        "FR-27"
+      ],
+      "title": "Check allowed room-floor boundaries",
+      "technique": "Boundary Value Analysis; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "New T-103, Test Standard, Ready; floors -1,0,200,201.",
+      "steps": [
+        [
+          "Open Add room and enter valid room/type values.",
+          "The editor is displayed."
+        ],
+        [
+          "Set the selected floor and save.",
+          "Floors 0/200 succeed; -1/201 show valid-floor validation."
+        ],
+        [
+          "Query room count.",
+          "A new room exists only for accepted floor values."
+        ]
+      ],
+      "expected": "Accept floors 0\u2013200 and reject values immediately outside the range.",
+      "observed": "Saved/rejected outcomes and database room counts were verified."
+    },
+    {
+      "id": "TC-28",
+      "feature": "F-02",
+      "requirements": [
+        "FR-28"
+      ],
+      "title": "Delete unreferenced accommodation",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Create Test Deluxe and one unreferenced Ready room T-DELETE assigned to it.",
+      "steps": [
+        [
+          "Create Test Deluxe, then T-DELETE assigned to it.",
+          "Both records are saved."
+        ],
+        [
+          "Delete T-DELETE through its confirmation dialog.",
+          "The room deletion is confirmed."
+        ],
+        [
+          "Delete Test Deluxe through its confirmation dialog.",
+          "The now-unreferenced room type is deleted."
+        ],
+        [
+          "Query both selected IDs and baseline rooms.",
+          "The selected records are absent; the original two rooms remain."
+        ]
+      ],
+      "expected": "Unreferenced accommodation can be removed without deleting baseline records.",
+      "observed": "Both deletion messages, absent selected IDs and preserved baseline room count were verified."
+    },
+    {
+      "id": "TC-29",
+      "feature": "F-02",
+      "requirements": [
+        "FR-29"
+      ],
+      "title": "Update room-type information",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Existing Test Standard; new name Updated Standard, capacity 3, rate PHP 1,500.50, Two queen beds, amenities Wi-Fi and Breakfast.",
+      "steps": [
+        [
+          "Open the existing room-type editor.",
+          "Stored values are displayed."
+        ],
+        [
+          "Enter the specified name, capacity, rate, beds and amenities; save.",
+          "Updated room-type details are displayed."
+        ],
+        [
+          "Compare the displayed name/rate and saved type/amenities.",
+          "All specified fields and both amenity relationships match."
+        ]
+      ],
+      "expected": "Room-type changes persist and display correctly.",
+      "observed": "Displayed name/rate, saved capacity/rate/beds and amenity names were verified."
+    },
+    {
+      "id": "TC-37",
+      "feature": "F-02",
+      "requirements": [
+        "FR-35"
+      ],
+      "title": "Require accommodation information",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Independent missing fields: Room number; Room type selection; Room type name; Bed configuration. All other values are valid.",
+      "steps": [
+        [
+          "Open the applicable Add room or Add room type form.",
+          "Valid baseline values are entered."
+        ],
+        [
+          "Clear the selected required value and submit.",
+          "Room-number/type or name/bed required validation appears."
+        ],
+        [
+          "Read room and type counts.",
+          "Original two rooms and one type remain; no record is added."
+        ]
+      ],
+      "expected": "Required accommodation values must be supplied before saving.",
+      "observed": "Field-appropriate validation and unchanged room/type counts were verified."
+    },
+    {
+      "id": "TC-39",
+      "feature": "F-02",
+      "requirements": [
+        "FR-36"
+      ],
+      "title": "Protect active bookings from a capacity reduction",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. T-101 has active Confirmed reservation with two adults; type capacity is two.",
+      "data": "Attempt to set room-type capacity to one.",
+      "steps": [
+        [
+          "Open the room-type editor.",
+          "Capacity two is displayed."
+        ],
+        [
+          "Change capacity to one and save.",
+          "Active-reservation conflict validation appears."
+        ],
+        [
+          "Read the type and reservation.",
+          "Capacity stays two and the reservation still has two adults."
+        ]
+      ],
+      "expected": "Capacity cannot be reduced below an active reservation party.",
+      "observed": "Conflict validation and unchanged capacity/party were verified."
+    },
+    {
+      "id": "TC-40",
+      "feature": "F-02",
+      "requirements": [
+        "FR-37"
+      ],
+      "title": "Reject duplicate room-type names",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "New room type uses Test Standard, an existing type name; other values valid.",
+      "steps": [
+        [
+          "Open Add room type with valid data.",
+          "The new editor is displayed."
+        ],
+        [
+          "Use the existing name Test Standard and save.",
+          "Already-exists validation appears."
+        ],
+        [
+          "Read room-type count.",
+          "Only the original room type exists."
+        ]
+      ],
+      "expected": "Room-type names remain unique.",
+      "observed": "Duplicate-name validation and unchanged type count were verified."
+    },
+    {
+      "id": "TC-41",
+      "feature": "F-02",
+      "requirements": [
+        "FR-38"
+      ],
+      "title": "Validate room-image format and size",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "New Test Deluxe. JPEG fixture padded to 5 MiB-1,5 MiB,5 MiB+1 bytes; separate invalid-signature .jpg bytes 1,2,3,4.",
+      "steps": [
+        [
+          "Open Add room type and enter valid accommodation data.",
+          "The upload control is available."
+        ],
+        [
+          "Select the chosen fixture file and save.",
+          "Below/at-limit JPEG succeeds; oversize or invalid signature shows validation."
+        ],
+        [
+          "Read the saved type/file or unchanged type count.",
+          "Accepted path refers to an existing test upload; rejected files create no type."
+        ]
+      ],
+      "expected": "Accept JPEG/PNG files no larger than 5 MiB and reject invalid format or oversize files.",
+      "observed": "Browser acceptance/rejection, accepted stored upload path/file and rejected record counts were verified."
+    },
+    {
+      "id": "TC-11",
+      "feature": "F-03",
+      "requirements": [
+        "FR-11"
+      ],
+      "title": "Book from actual availability results",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "D=host local test date; arrival D, departure D+2; Ada; T-101; adults 1; children 0; Confirmed; Quiet room requested.",
+      "steps": [
+        [
+          "Open Availability, enter D to D+2 and search.",
+          "Ready unbooked T-101 appears."
+        ],
+        [
+          "Select T-101.",
+          "Reservation form preserves room and departure D+2."
+        ],
+        [
+          "Select Ada and submit the specified reservation values.",
+          "Reservation details open."
+        ],
+        [
+          "Compare displayed charges and database record.",
+          "Guest/room/dates/requests match; agreed rate PHP 1,000; total PHP 2,000."
+        ]
+      ],
+      "expected": "Availability selection produces one correctly priced persistent reservation.",
+      "observed": "Prefilled selection, displayed total and stored guest/room/agreed-rate/total/requests were verified."
+    },
+    {
+      "id": "TC-12",
+      "feature": "F-03",
+      "requirements": [
+        "FR-12"
+      ],
+      "title": "Enforce positive reservation duration",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Arrival D; independent departures D-1,D,D+1; Ada, T-101, one adult, Confirmed.",
+      "steps": [
+        [
+          "Open a fresh reservation editor for each date variation.",
+          "Baseline room and guest are available."
+        ],
+        [
+          "Enter arrival/departure and submit.",
+          "Nonpositive duration shows departure validation; D+1 opens details."
+        ],
+        [
+          "Query reservation count.",
+          "Zero records for D-1/D; one for D+1."
+        ]
+      ],
+      "expected": "Departure must be strictly later than arrival.",
+      "observed": "Validation or successful details and expected booking counts were verified at all three boundaries."
+    },
+    {
+      "id": "TC-13",
+      "feature": "F-03",
+      "requirements": [
+        "FR-13"
+      ],
+      "title": "Enforce room guest-capacity boundary",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Capacity 2; independent adults 1,2,3; children 0; D to D+1.",
+      "steps": [
+        [
+          "Open a fresh reservation form for each party size.",
+          "T-101 has capacity two."
+        ],
+        [
+          "Enter the party size and submit.",
+          "One/two adults are accepted; three produces capacity validation."
+        ],
+        [
+          "Query reservation count.",
+          "A booking exists only for accepted party sizes."
+        ]
+      ],
+      "expected": "Bookings at and below capacity succeed; above capacity fails without insertion.",
+      "observed": "Capacity validation or accepted details and booking counts were verified for one, two and three adults."
+    },
+    {
+      "id": "TC-14",
+      "feature": "F-03",
+      "requirements": [
+        "FR-14"
+      ],
+      "title": "Distinguish overlapping and adjacent bookings",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Existing Confirmed T-101 stay is D to D+1.",
+      "data": "New Ben booking: overlap D to D+1; adjacent D+1 to D+2.",
+      "steps": [
+        [
+          "Open a new reservation with Ben and T-101.",
+          "Existing active booking remains."
+        ],
+        [
+          "Submit the selected interval.",
+          "Overlap shows already reserved; adjacency succeeds."
+        ],
+        [
+          "Read all reservations.",
+          "Overlap leaves one; adjacency leaves two; original stays Confirmed."
+        ]
+      ],
+      "expected": "Half-open booking intervals reject overlap and permit exact adjacency.",
+      "observed": "Conflict message or accepted booking plus counts and original status were verified."
+    },
+    {
+      "id": "TC-15",
+      "feature": "F-03",
+      "requirements": [
+        "FR-15"
+      ],
+      "title": "Cancel a reservation and release its interval",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Ada has one Confirmed T-101 reservation D to D+1; room Ready.",
+      "data": "Target Confirmed reservation; no payments.",
+      "steps": [
+        [
+          "Open reservation details and choose Cancel reservation.",
+          "Confirmation dialog appears."
+        ],
+        [
+          "Confirm.",
+          "Cancellation message and Cancelled status are displayed."
+        ],
+        [
+          "Query reservation and activity history.",
+          "Reservation remains with a Cancel activity."
+        ],
+        [
+          "Search the same dates in Availability.",
+          "T-101 is selectable again."
+        ]
+      ],
+      "expected": "Cancellation preserves history and releases availability when room condition allows.",
+      "observed": "Cancelled status, preserved activity/history and returned availability card were verified."
+    },
+    {
+      "id": "TC-30",
+      "feature": "F-03",
+      "requirements": [
+        "FR-30"
+      ],
+      "title": "Edit a reservation while retaining its agreed rate",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Confirmed one-night Ada/T-101 booking at PHP 1,000; current room-type rate changes to PHP 1,500 before editing.",
+      "data": "Select Ben; departure D+2; requests Updated arrival request; same room.",
+      "steps": [
+        [
+          "Open the existing reservation editor.",
+          "The booked guest/room/stay are displayed."
+        ],
+        [
+          "Select Ben, extend departure and change requests; save.",
+          "Updated reservation details open."
+        ],
+        [
+          "Compare displayed guest/requests and stored reservation.",
+          "Guest/requests match; agreed rate stays PHP 1,000 and two-night total is PHP 2,000."
+        ]
+      ],
+      "expected": "Permitted edits persist; a later catalogue price change does not reprice the existing same-room booking.",
+      "observed": "Displayed and stored edits plus retained agreed rate and recalculated total were verified."
+    },
+    {
+      "id": "TC-31",
+      "feature": "F-03",
+      "requirements": [
+        "FR-13"
+      ],
+      "title": "Reject invalid adult/child counts",
+      "technique": "Negative Testing; Boundary Value Analysis; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required.",
+      "data": "Adults/children: 0/0,1/-1,1/2 for capacity-two T-101; D to D+1.",
+      "steps": [
+        [
+          "Open a fresh reservation form with valid guest, room and dates.",
+          "Baseline booking inputs are available."
+        ],
+        [
+          "Enter each selected party combination and save.",
+          "Guest-count/capacity validation appears."
+        ],
+        [
+          "Query reservations.",
+          "No reservation is inserted for any invalid combination."
+        ]
+      ],
+      "expected": "Require an adult, nonnegative children and a combined party within capacity.",
+      "observed": "Invalid-party messages and zero booking records were verified."
+    },
+    {
+      "id": "TC-32",
+      "feature": "F-03",
+      "requirements": [
+        "FR-31"
+      ],
+      "title": "Reject booking a room that is not ready",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. T-101 condition is independently Cleaning or Maintenance.",
+      "data": "Ada; one adult; T-101; D to D+1; Confirmed.",
+      "steps": [
+        [
+          "Open the new reservation editor and select T-101.",
+          "The room can be selected in the editor."
+        ],
+        [
+          "Submit otherwise valid booking values.",
+          "Unavailable-room validation appears."
+        ],
+        [
+          "Query booking count and room condition.",
+          "No booking exists and the original condition remains."
+        ]
+      ],
+      "expected": "Cleaning and Maintenance rooms cannot be booked.",
+      "observed": "Unavailable-room validation, no insertion and unchanged room condition were verified."
+    },
+    {
+      "id": "TC-33",
+      "feature": "F-03",
+      "requirements": [
+        "FR-30"
+      ],
+      "title": "Reject edits to an ineligible reservation state",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Independent Checked In, Checked Out and Cancelled bookings. Checked Out fixture is fully paid.",
+      "data": "Open editor; select Confirmed; requests Should not persist.",
+      "steps": [
+        [
+          "Open the target reservation editor.",
+          "Existing values are displayed."
+        ],
+        [
+          "Attempt to change status/requests and save.",
+          "Only Pending/Confirmed editing validation appears."
+        ],
+        [
+          "Read the stored reservation.",
+          "Original status and Baseline request remain unchanged."
+        ]
+      ],
+      "expected": "Reservations outside Pending/Confirmed cannot be edited through the ordinary editor.",
+      "observed": "Editing restriction and unchanged saved status/requests were verified."
+    },
+    {
+      "id": "TC-16",
+      "feature": "F-04",
+      "requirements": [
+        "FR-16"
+      ],
+      "title": "Check in an eligible reservation",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Independent Pending and Confirmed T-101 stays cover D to D+1.",
+      "data": "Actual arrival = local execution time minus one minute; identification verified.",
+      "steps": [
+        [
+          "Open Check in for the target reservation.",
+          "Guest and scheduled stay are shown."
+        ],
+        [
+          "Set actual arrival, verify identification and confirm.",
+          "Front desk opens after successful check-in."
+        ],
+        [
+          "Query reservation.",
+          "Checked In, actual arrival and CheckIn activity persist."
+        ],
+        [
+          "Open room details.",
+          "Room displays Occupied."
+        ]
+      ],
+      "expected": "Eligible Pending/Confirmed stays can check in and become occupied.",
+      "observed": "Status, non-null actual arrival, activity and room Occupied display were verified for both statuses."
+    },
+    {
+      "id": "TC-17",
+      "feature": "F-04",
+      "requirements": [
+        "FR-17"
+      ],
+      "title": "Reject ineligible check-in",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Each variation changes only the stated eligibility condition.",
+      "data": "Unverified; Cleaning room; another Checked In occupant; Cancelled target; already Checked In target; actual arrival D-1.",
+      "steps": [
+        [
+          "Arrange the selected ineligible condition and open Check in.",
+          "Target details remain readable."
+        ],
+        [
+          "Submit check-in with the variation.",
+          "Condition-specific validation appears."
+        ],
+        [
+          "Query reservation, timestamps, activities and room.",
+          "All target state remains equal to its pre-submission snapshot."
+        ]
+      ],
+      "expected": "Ineligible check-in is rejected without partial state changes.",
+      "observed": "Checkbox/readiness/occupancy/status/date messages and unchanged state/time/room/activity were verified."
+    },
+    {
+      "id": "TC-18",
+      "feature": "F-04",
+      "requirements": [
+        "FR-18"
+      ],
+      "title": "Check out a fully paid in-house guest",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Target Checked In; actual arrival two hours ago; payment PHP 1,000; balance zero.",
+      "data": "Actual departure = local current minute; billing summary reviewed.",
+      "steps": [
+        [
+          "Open Check out.",
+          "Zero outstanding balance is displayed."
+        ],
+        [
+          "Enter departure and review billing; confirm.",
+          "Front desk opens after successful checkout."
+        ],
+        [
+          "Read reservation and room.",
+          "Checked Out and actual departure persist; departure is not before arrival; room is Cleaning."
+        ],
+        [
+          "Open room details.",
+          "Cleaning is displayed."
+        ]
+      ],
+      "expected": "Settled checkout records departure and requires room cleaning.",
+      "observed": "Checked Out status, recorded chronology, stored Cleaning condition and browser display were verified."
+    },
+    {
+      "id": "TC-19",
+      "feature": "F-04",
+      "requirements": [
+        "FR-19"
+      ],
+      "title": "Block checkout with one cent outstanding",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Target Checked In; charge PHP 1,000; net paid PHP 999.99.",
+      "data": "Balance PHP 0.01; valid actual departure; reviewed billing.",
+      "steps": [
+        [
+          "Open Check out for the partially paid stay.",
+          "Outstanding PHP 0.01 is displayed."
+        ],
+        [
+          "Review billing and submit.",
+          "Outstanding-balance validation appears."
+        ],
+        [
+          "Query reservation/room.",
+          "Still Checked In; no departure; Ready room unchanged."
+        ]
+      ],
+      "expected": "Any positive outstanding balance prevents checkout.",
+      "observed": "Balance validation and unchanged workflow status, departure, room condition were verified."
+    },
+    {
+      "id": "TC-20",
+      "feature": "F-04",
+      "requirements": [
+        "FR-20"
+      ],
+      "title": "Reject invalid checkout state or chronology",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Target has paid PHP 1,000. Each variation has its own reservation.",
+      "data": "Confirmed/not checked in; already Checked Out; Checked In with departure three hours ago and arrival two hours ago.",
+      "steps": [
+        [
+          "Open Check out for the selected target.",
+          "Target stay is shown."
+        ],
+        [
+          "Enter the variation time, review billing and submit.",
+          "Not checked in or departure chronology validation appears."
+        ],
+        [
+          "Compare saved status, departure, version and room condition.",
+          "All equal the original snapshot."
+        ]
+      ],
+      "expected": "Invalid/duplicate checkout and departure-before-arrival cannot alter records.",
+      "observed": "State or chronology validation and unchanged target values were verified for every variation."
+    },
+    {
+      "id": "TC-34",
+      "feature": "F-04",
+      "requirements": [
+        "FR-32"
+      ],
+      "title": "Require billing review before checkout",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Checked In reservation, fully paid PHP 1,000.",
+      "data": "Leave Billing summary reviewed unchecked; submit checkout.",
+      "steps": [
+        [
+          "Open Check out for the settled reservation.",
+          "Checkout form is displayed."
+        ],
+        [
+          "Submit without checking the billing-review box.",
+          "Verification-checkbox validation appears."
+        ],
+        [
+          "Query reservation and room.",
+          "Still Checked In, no departure, Ready condition unchanged."
+        ]
+      ],
+      "expected": "Checkout requires explicit billing-summary review.",
+      "observed": "Checkbox validation and unchanged reservation/departure/room were verified."
+    },
+    {
+      "id": "TC-21",
+      "feature": "F-05",
+      "requirements": [
+        "FR-21",
+        "FR-22"
+      ],
+      "title": "Test payment amounts around the outstanding balance",
+      "technique": "Boundary Value Analysis; Positive Testing; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Confirmed one-night stay with PHP 1,000 outstanding and no payments.",
+      "data": "Independent Cash payments PHP 999.99,1,000,1,000.01; date D.",
+      "steps": [
+        [
+          "Open Record payment for a fresh fixture stay.",
+          "PHP 1,000 balance is shown."
+        ],
+        [
+          "Enter the selected amount and submit.",
+          "Partial/exact payment opens billing; excessive amount shows validation."
+        ],
+        [
+          "Read ledger, balance and version.",
+          "PHP 999.99 leaves 0.01; PHP 1,000 leaves zero; excessive attempt creates no payment."
+        ]
+      ],
+      "expected": "Payment accounting is correct immediately below/at the balance; above-balance payments are rejected.",
+      "observed": "Displayed payment label and exact persisted receipt/balance/count outcomes were verified."
+    },
+    {
+      "id": "TC-22",
+      "feature": "F-05",
+      "requirements": [
+        "FR-22"
+      ],
+      "title": "Test payment minimum and decimal precision",
+      "technique": "Boundary Value Analysis; Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Confirmed stay has PHP 1,000 outstanding.",
+      "data": "Independent amounts -0.01,0,0.01,0.001; Cash; date D.",
+      "steps": [
+        [
+          "Open a fresh payment form for each amount.",
+          "No payment yet exists for the fixture stay."
+        ],
+        [
+          "Submit the selected value.",
+          "Only PHP 0.01 succeeds; other values show validation."
+        ],
+        [
+          "Query ledger and reservation version.",
+          "Only accepted amount creates a record; rejected cases preserve zero receipts."
+        ]
+      ],
+      "expected": "Only a positive amount with at most two decimal places is accepted.",
+      "observed": "Minimum/precision acceptance and rejection, ledger counts, net paid and unchanged rejected versions were verified."
+    },
+    {
+      "id": "TC-23",
+      "feature": "F-05",
+      "requirements": [
+        "FR-23"
+      ],
+      "title": "Reject a future-dated payment",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Confirmed stay has PHP 1,000 outstanding.",
+      "data": "Confirmed stay, PHP 1,000 outstanding; Cash payment PHP 100 dated D+1.",
+      "steps": [
+        [
+          "Open Record payment for the fixture reservation.",
+          "Current billing information is displayed."
+        ],
+        [
+          "Enter PHP 100 and set Payment date to tomorrow; submit.",
+          "Future-date validation is displayed."
+        ],
+        [
+          "Query the reservation ledger and balance.",
+          "No payment is created; balance remains PHP 1,000."
+        ]
+      ],
+      "expected": "Future-dated payment is rejected without changing the ledger or balance.",
+      "observed": "Future-date validation, zero payments/receipts and unchanged balance were verified."
+    },
+    {
+      "id": "TC-24",
+      "feature": "F-05",
+      "requirements": [
+        "FR-24"
+      ],
+      "title": "Refund a cancelled reservation in full",
+      "technique": "Positive Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Cancelled stay retains one original PHP 1,000 Cash payment.",
+      "data": "Refund PHP 1,000; link the original payment; date D.",
+      "steps": [
+        [
+          "Open Record payment and select Refund.",
+          "Original payment is available for selection."
+        ],
+        [
+          "Select original payment, enter PHP 1,000 and submit.",
+          "Billing statement opens and displays Refunded."
+        ],
+        [
+          "Read payment/refund ledger and totals.",
+          "Original remains; linked refund exists; two entries; net received zero; balance zero."
+        ]
+      ],
+      "expected": "Full refund preserves the original payment and clears net receipts.",
+      "observed": "Refunded display, linked refund/original pair, two ledger entries and zero net receipts/balance were verified."
+    },
+    {
+      "id": "TC-25",
+      "feature": "F-05",
+      "requirements": [
+        "FR-25"
+      ],
+      "title": "Reject an excessive refund or missing original payment",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Cancelled target has one original PHP 100 payment. Cross-reference variant also has a different reservation/payment.",
+      "data": "Cancelled reservation with PHP 100 original payment. Variants: refund PHP 100.01 linked to it; refund PHP 100 with Original payment set to None.",
+      "steps": [
+        [
+          "Open the Refund form for a fresh fixture reservation.",
+          "The reservation original payment is available."
+        ],
+        [
+          "Enter the excessive amount with the original selected, or leave original selection at None for PHP 100.",
+          "The chosen variation is displayed."
+        ],
+        [
+          "Select Record transaction.",
+          "Refund-limit or missing-original validation appears."
+        ],
+        [
+          "Read the saved ledger and receipts.",
+          "Only the original PHP 100 payment remains; no refund/activity is added."
+        ]
+      ],
+      "expected": "Both prohibited refund requests are rejected without changing financial history.",
+      "observed": "Visible validation, unchanged payment count/net receipts and no added activity were verified."
+    },
+    {
+      "id": "TC-35",
+      "feature": "F-05",
+      "requirements": [
+        "FR-33"
+      ],
+      "title": "Reject collection on a cancelled reservation",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Cancelled fixture reservation with no payments.",
+      "data": "Cash payment PHP 100 dated D.",
+      "steps": [
+        [
+          "Open Record payment for the cancelled reservation.",
+          "Billing form is displayed."
+        ],
+        [
+          "Submit PHP 100 as Payment.",
+          "Cancelled-reservation payment restriction appears."
+        ],
+        [
+          "Read saved ledger/status.",
+          "No payment exists and status remains Cancelled."
+        ]
+      ],
+      "expected": "Cancelled reservations cannot receive new payments.",
+      "observed": "Restriction message, empty ledger and preserved cancellation status were verified."
+    },
+    {
+      "id": "TC-36",
+      "feature": "F-05",
+      "requirements": [
+        "FR-34"
+      ],
+      "title": "Reject a refund on a completed stay",
+      "technique": "Negative Testing; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Checked Out stay with one original PHP 1,000 payment.",
+      "data": "Refund PHP 100 linked to original; date D.",
+      "steps": [
+        [
+          "Open Record payment and select Refund/original payment.",
+          "Original payment can be selected."
+        ],
+        [
+          "Submit PHP 100.",
+          "Completed-stay refund restriction appears."
+        ],
+        [
+          "Read ledger and receipts.",
+          "Original payment only; receipts remain PHP 1,000."
+        ]
+      ],
+      "expected": "Completed stays cannot be refunded through this implemented workflow.",
+      "observed": "Restriction message, original-only ledger and unchanged receipts were verified."
+    },
+    {
+      "id": "TC-38",
+      "feature": "F-05",
+      "requirements": [
+        "FR-24",
+        "FR-25"
+      ],
+      "title": "Limit refunds to the unrefunded amount",
+      "technique": "Boundary Value Analysis; Data Verification",
+      "precondition": "Isolated cleriel_emar_test has Ada Rivera (Filipino), Ben Cruz (British), Test Standard (capacity 2, PHP 1,000/night), and Ready rooms T-101 and T-102. Fresh browser context; no staff login is required. Cancelled reservation has PHP 100 original payment and an earlier linked PHP 40 refund.",
+      "data": "Remaining PHP 60; new refunds PHP 59.99,60,60.01.",
+      "steps": [
+        [
+          "Open Refund and choose the original payment.",
+          "Remaining refundable receipt is PHP 60."
+        ],
+        [
+          "Submit the selected amount.",
+          "59.99/60 succeed; 60.01 is rejected."
+        ],
+        [
+          "Query ledger and net receipts.",
+          "Accepted refund gives three entries and net 0.01/0; rejected attempt leaves two entries and PHP 60."
+        ]
+      ],
+      "expected": "Previously refunded amounts reduce the remaining limit; excess is rejected.",
+      "observed": "Acceptance/rejection, exact ledger counts and remaining net receipts were verified."
+    }
+  ]
+}
